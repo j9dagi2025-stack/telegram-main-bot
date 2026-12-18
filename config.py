@@ -1,13 +1,14 @@
 import os
 
-TOKEN = os.getenv("TOKEN")
-ADMIN_ID = os.getenv("ADMIN_ID")
-MONGO_URL = os.getenv("MONGO_URL")
+BOT_TOKEN = os.environ["BOT_TOKEN"]
+CONTENT_BOT_USERNAME = os.environ["CONTENT_BOT_USERNAME"]
+SUPPORT_URL = os.environ.get("SUPPORT_URL", "https://t.me/your_support_username")
 
-if TOKEN is None:
-    raise ValueError("TOKEN environment variable missing!")
+MONGO_URI = os.environ["MONGO_URI"]
+MONGO_DB_NAME = os.environ.get("MONGO_DB_NAME", "telegram_bot_system")
+LINK_SECRET = os.environ["LINK_SECRET"]
 
-if ADMIN_ID is None:
-    raise ValueError("ADMIN_ID environment variable missing!")
+raw_admins = os.environ.get("ADMIN_IDS", "")
+ADMIN_IDS = {int(x.strip()) for x in raw_admins.split(",") if x.strip().isdigit()}
 
-ADMIN_ID = int(ADMIN_ID)
+DEFAULT_UPI_ID = os.environ.get("UPI_ID", "yourname@upi")
