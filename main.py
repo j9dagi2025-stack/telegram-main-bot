@@ -1,7 +1,9 @@
 import asyncio
 import hashlib
+import logging
 import traceback
 from datetime import timedelta
+from bson import ObjectId
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.error import Forbidden, RetryAfter
 from telegram.ext import (
@@ -26,6 +28,8 @@ from mongo_db import (
     used_screenshots_col,
     users_col,
 )
+
+logging.basicConfig(level=logging.INFO)
 
 
 def is_admin(uid: int) -> bool:
@@ -104,7 +108,6 @@ def bcast_menu_kb() -> InlineKeyboardMarkup:
 
 
 async def send_demo_with_reopen(context: ContextTypes.DEFAULT_TYPE, chat_id: int, demo_id: str):
-    from bson import ObjectId
     try:
         doc = demos_col.find_one({"_id": ObjectId(demo_id)})
     except Exception:
@@ -139,12 +142,11 @@ async def send_demo_with_reopen(context: ContextTypes.DEFAULT_TYPE, chat_id: int
 async def expiry_reminder_job(context: ContextTypes.DEFAULT_TYPE):
     now = now_utc()
     soon = now + timedelta(hours=24)
-    cursor = users_col.find({"status": "approved", "revoked": 0, "expires_at": {"$ne": None}})
-    for u in cursor:
+    for u in users_col.find({"status": "approved", "revoked": 0, "expires_at": {"$ne": None}}):
         exp = u.get("expires_at")
         if not exp:
             continue
-        exp_dt = exp if exp.tzinfo else exp.replace(tzinfo=now.tzinfo)
+        exp_dt = exp if getattr(exp, "tzinfo", None) else exp.replace(tzinfo=timezone.utc)
         uid = u["user_id"]
         if exp_dt <= now:
             users_col.update_one({"user_id": uid}, {"$set": {"status": "expired", "updated_at": now}})
@@ -176,7 +178,7 @@ async def broadcast_worker_job(context: ContextTypes.DEFAULT_TYPE):
     if job.get("include_offer") and offer_txt:
         body = f"🔥 *Offer:* {offer_txt}\n\n{body}".strip()
 
-    cta = InlineKeyboardMarkup([[InlineKeyboardButton("💎 Open Main Bot", url=f"https://t.me/{CONTENT_BOT_USERNAME}")]])
+    cta = InlineKeyboardMarkup([[InlineKeyboardButton("💎 Open Content Bot", url=f"https://t.me/{CONTENT_BOT_USERNAME}")]])
 
     processed = 0
     while idx < total and processed < 25:
@@ -224,6 +226,11 @@ async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     upsert_user(u.id, u.full_name, u.username)
     for k in ("pending_demo", "pending_bcast", "awaiting_qr"):
         context.user_data.pop(k, None)
+
+    if context.args and context.args[0].startswith("renew_"):
+        await update.message.reply_text("⌛ Aapka plan expire/lock ho gaya hai. Renew ke liye plan chunein:", reply_markup=plans_kb())
+        return
+
     await update.message.reply_text(f"Namaste {u.first_name}! 👋", reply_markup=main_menu_kb())
 
 
@@ -235,7 +242,7 @@ async def admin_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "• `/addplan <key> <days> <price> <Name>` | `/delplan <key>`\n"
         "• `/setupi <upi>` | `/setqr` | `/setoffer <text>`\n"
         "• `/grant <uid> <plan_key> <days>` | `/unlock <uid>` | `/revoke <uid>` | `/unrevoke <uid>`\n"
-        "• `/adddemo <pos> <ttl> <title>` | `/demopos <id_hex_or_skip>` | `/setdemottl <sec>`\n"
+        "• `/adddemo <pos> <ttl> <title>` | `/setdemottl <sec>`\n"
         "• `/bcast_pause` | `/bcast_resume` | `/bcast_cancel`",
         parse_mode="Markdown",
         reply_markup=admin_kb(),
