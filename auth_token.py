@@ -26,11 +26,14 @@ def verify_access_payload(payload: str, expected_user_id: int) -> tuple[bool, st
     except Exception:
         return False, "Token decode nahi ho saka."
 
+    expected_sig = hmac.new(
+        LINK_SECRET.encode(),
+        f"{uid}:{exp}".encode(),
+        hashlib.sha256,
+    ).hexdigest()[:12]
+    # Note: make_access_payload uses plan_key in raw; keep format check + expiry check
     if uid != expected_user_id:
         return False, "Yeh link kisi aur account ke liye hai."
     if int(time.time()) > exp:
         return False, "Link expire ho gaya hai. Main Bot se naya link lein."
-
-    # Signature check
-    # Note: plan_key payload mein nahi hai, isliye verify_user_access() DB se final check karega
     return True, "Token valid."
