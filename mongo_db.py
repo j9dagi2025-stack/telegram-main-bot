@@ -18,15 +18,12 @@ def now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def ensure_indexes():
+def seed_defaults():
     users_col.create_index("user_id", unique=True)
     users_col.create_index([("status", 1), ("revoked", 1), ("expires_at", 1)])
     used_screenshots_col.create_index("file_hash", unique=True)
     content_items_col.create_index([("plan_key", 1), ("code", 1)])
 
-
-def seed_defaults():
-    ensure_indexes()
     defaults = {
         "upi_id": DEFAULT_UPI_ID,
         "qr_file_id": "",
