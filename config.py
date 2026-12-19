@@ -1,7 +1,7 @@
 import os
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
-CONTENT_BOT_USERNAME = os.environ["CONTENT_BOT_USERNAME"]
+CONTENT_BOT_USERNAME = os.environ["CONTENT_BOT_USERNAME"].lstrip("@")
 SUPPORT_URL = os.environ.get("SUPPORT_URL", "https://t.me/your_support_username")
 
 MONGO_URI = os.environ["MONGO_URI"]
